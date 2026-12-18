@@ -37,6 +37,7 @@ const brandEl = document.querySelector('.intro-brand');
 const skipBtn = document.getElementById('skip');
 const replayBtn = document.getElementById('replay');
 const canvas = document.getElementById('stage');
+const posterEl = document.getElementById('poster');
 
 const WORDS = ['CLACK!', 'THUD!', 'ZAP!', 'SHIP!'];
 const wordEls = new Map();
@@ -80,13 +81,17 @@ function wireFrame() {
         const k = word.k;
         el.style.opacity = k.toFixed(3);
         const sc = 0.82 + (1 - k) * 0.45;
-        el.style.left = (word.x ?? 50) + '%';
-        el.style.top = (word.y ?? 50) + '%';
+        // portrait: the panel is a contained strip in the middle of the frame,
+        // so the word sits in the black below it instead of over it
+        const narrow = window.innerWidth / window.innerHeight < 0.9;
+        el.style.left = (narrow ? 50 + ((word.x ?? 50) - 50) * 0.34 : (word.x ?? 50)) + '%';
+        el.style.top = (narrow ? 72 : (word.y ?? 50)) + '%';
         el.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)}) rotate(${((word.rot ?? -6) + (1 - k) * 4).toFixed(2)}deg)`;
       } else {
         el.style.opacity = '0';
       }
     });
+    if (posterEl) posterEl.classList.toggle('gone', t > 0.6);
     if (finalEl) finalEl.classList.toggle('on', !!finalOn);
     if (hintEl && t > TIMELINE.walkStart + 1.2) hintEl.classList.add('on');
     if (brandEl) brandEl.classList.toggle('gone', t > TIMELINE.walkStart + 1.5);
@@ -103,6 +108,7 @@ async function boot() {
   }
 
   intro = new Intro(canvas);
+  window.__intro = intro;
   try {
     await intro.load();
   } catch (err) {

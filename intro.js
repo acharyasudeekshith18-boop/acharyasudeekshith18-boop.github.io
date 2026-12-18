@@ -202,9 +202,9 @@ export class Intro {
 
     const [fontData, ...tex] = await Promise.all([
       new FontLoader().loadAsync(new URL('./helvetiker_bold.typeface.json', import.meta.url).href),
-      load(IMG('panel-eyes.jpg')), load(IMG('panel-phones.jpg')), load(IMG('panel-hands.jpg')),
-      load(IMG('panel-coffee.jpg')), load(IMG('panel-cables.jpg')), load(IMG('panel-ship.jpg')),
-      load(IMG('panel-monitor.jpg')), load(IMG('portrait-cutout.png')), load(IMG('comic-me.jpg')),
+      load(IMG('panel-eyes.webp')), load(IMG('panel-phones.webp')), load(IMG('panel-hands.webp')),
+      load(IMG('panel-coffee.webp')), load(IMG('panel-cables.webp')), load(IMG('panel-ship.webp')),
+      load(IMG('panel-monitor.webp')), load(IMG('portrait-cutout.webp')), load(IMG('comic-me.webp')),
     ]);
 
     this.font = fontData;
@@ -511,7 +511,8 @@ export class Intro {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, w < 700 ? 1.6 : 2);
+    this.portrait = (w / h) < 0.9;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.portrait ? 1.5 : (w < 700 ? 1.6 : 2));
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -544,8 +545,11 @@ export class Intro {
     const t = this.t;
     const cam = this.camera;
     const { w: PW, h: PH } = this.panelSize;
-    const zFull = this.fitCover(PW, PH);
+    const zFull = this.portrait ? this.fitDist(PW, PH, 1.02) : this.fitCover(PW, PH);
     const zClose = 1.75;
+
+    // the corridor keeps its authored proportions at every aspect ratio
+    if (this.corridor && this.corridor.scale.x !== 1) this.corridor.scale.setScalar(1);
 
     // reset visibility
     this.panelMeshes.forEach((m) => { m.visible = false; m.material.opacity = 0; });
@@ -652,11 +656,12 @@ export class Intro {
       const visH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * 2 * zFit;
       const visW = visH * this.camera.aspect;
       const narrow = this.camera.aspect < 1.0;
-      const wk = (visH * (narrow ? 0.32 : 0.5)) / 13.2;
+      const wk = (visH * (narrow ? 0.29 : 0.5)) / 13.2;
       this.walker.scale.setScalar(wk);
-      const walkP = easeOut(clamp(p / 0.72));
-      this.walker.position.x = lerp(-visW * 0.72, visW * (narrow ? 0.2 : 0.185), walkP);
-      this.walker.position.y = (narrow ? -visH * 0.04 : 0) + Math.abs(Math.sin(walkP * 9)) * 0.06 * wk;
+      const walkP = easeOut(clamp(narrow ? (p - 0.26) / 0.58 : p / 0.72));
+      this.walker.position.x = lerp(-visW * (narrow ? 0.62 : 0.72), visW * (narrow ? 0.18 : 0.185), walkP);
+      this.walker.position.y = (narrow ? lerp(-visH * 0.30, -visH * 0.10, walkP) : 0)
+        + Math.abs(Math.sin(walkP * 9)) * 0.06 * wk;
       this.walker.rotation.y = lerp(0.35, 0.06, walkP);
 
       // camera settles, mouse light
@@ -670,7 +675,7 @@ export class Intro {
       const q = smooth((p - 0.55) / 0.35);
       const halfW = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * zFit * this.camera.aspect;
       const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * zFit;
-      const logoS = Math.max(narrow ? 0.12 : 0.09, Math.min(0.3, (visW * (narrow ? 0.26 : 0.17)) / this.plateW));
+      const logoS = Math.max(narrow ? 0.12 : 0.09, Math.min(0.56, (visW * (narrow ? 0.50 : 0.17)) / this.plateW));
       const targetX = -halfW + (this.plateW * logoS) / 2 + halfW * 0.05;
       const targetY = halfH - (this.plateH * 0.17) / 2 - halfH * 0.22;
       this.lockup.position.x = lerp(0, targetX, q);
@@ -684,10 +689,21 @@ export class Intro {
 
       // job title swings open
       const halfW2 = visW / 2;
-      this.jobTitle.position.x = this.jtCenterX - halfW2 * (narrow ? 0.58 : 0.3);
-      const jtS = Math.max(0.8, Math.min(3.4, (visW / 46) * (narrow ? 1.35 : 1.0)));
+      let jtS;
+      if (this.portrait) {
+        // stacked under the plate and travelling with it as it becomes the logo,
+        // its width read off the plate so it holds up at any phone size
+        jtS = Math.max(1.0, Math.min(3.6, (this.plateW * logoS * 0.62) / this.jobTitleW));
+        const plateLeft = lerp(-this.plateW * 0.5, targetX - this.plateW * logoS * 0.5, q);
+        const plateBottom = lerp(this.plateCenterY - this.plateH * 0.5, targetY - this.plateH * logoS * 0.5, q);
+        this.jobTitle.position.x = plateLeft + (this.jobTitleW * jtS) / 2;
+        this.jobTitle.position.y = plateBottom - 0.62 * jtS * 1.15;
+      } else {
+        this.jobTitle.position.x = this.jtCenterX - halfW2 * 0.3;
+        jtS = Math.max(0.8, Math.min(3.4, (visW / 46)));
+        this.jobTitle.position.y = this.plateCenterY - 0.1;
+      }
       this.jobTitle.scale.setScalar(jtS);
-      this.jobTitle.position.y = this.plateCenterY + (narrow ? -visH * 0.02 : -0.1);
       const jq = smooth((p - 0.62) / 0.3);
       this.jobTitle.visible = jq > 0.001;
       this.jobTitle.scale.x = Math.max(0.001, jq) * jtS;
