@@ -11,7 +11,7 @@ import { TextGeometry } from './TextGeometry.js';
 
 const NAME = 'SUDEEKSHITH';
 const PORTFOLIO = 'PORTFOLIO';
-const JOB = 'CYBERSECURITY STUDENT';
+const JOB = 'BCA STUDENT';
 
 const RED = 0xd4121a;
 const BG = 0x0a0908;
@@ -377,8 +377,8 @@ export class Intro {
 
     // PORTFOLIO, in solid metal, under the name
     const pfGeo = new TextGeometry(PORTFOLIO, {
-      font, size: 1.32, depth: 0.42, curveSegments: 8, bevelEnabled: true,
-      bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2,
+      font, size: 1.32, depth: 0.12, curveSegments: 8, bevelEnabled: true,
+      bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1,
     });
     pfGeo.computeBoundingBox();
     const pfMetal = metal.clone(); pfMetal.metalness = 0.45; pfMetal.envMapIntensity = 1.1;
@@ -396,8 +396,8 @@ export class Intro {
 
     // job title (swings open later)
     const jtGeo = new TextGeometry(JOB, {
-      font, size: 0.62, depth: 0.24, curveSegments: 6, bevelEnabled: true,
-      bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2,
+      font, size: 0.62, depth: 0.06, curveSegments: 6, bevelEnabled: true,
+      bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1,
     });
     jtGeo.computeBoundingBox();
     const jtMetal = metal.clone(); jtMetal.color.setHex(0xffffff); jtMetal.metalness = 0.45; jtMetal.roughness = 0.3; jtMetal.envMapIntensity = 1.1;
@@ -420,6 +420,16 @@ export class Intro {
     holeBack.position.set(0, this.plateCenterY, -1.95);
     this.scene.add(holeBack);
     this.holeBack = holeBack;
+
+    // flush fill inside each cut letter: same material as the backing, so it takes
+    // the same colour, but it sits in the front face where it cannot shift away
+    // from the letter shape as the camera moves.
+    const fillGeo = new THREE.ShapeGeometry(shapes, 10);
+    fillGeo.translate(-cx, -cy, 0);
+    const fill = new THREE.Mesh(fillGeo, this.holeBackMat);
+    fill.position.z = -0.06;
+    group.add(fill);
+    this.holeFill = fill;
 
     // the flight: down the corridor, then crane up and back to read the name
     const yc = this.plateCenterY;
@@ -660,11 +670,11 @@ export class Intro {
       const q = smooth((p - 0.55) / 0.35);
       const halfW = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * zFit * this.camera.aspect;
       const halfH = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * zFit;
-      const targetX = -halfW + (this.plateW * 0.17) / 2 + halfW * 0.05;
+      const logoS = Math.max(narrow ? 0.12 : 0.09, Math.min(0.3, (visW * (narrow ? 0.26 : 0.17)) / this.plateW));
+      const targetX = -halfW + (this.plateW * logoS) / 2 + halfW * 0.05;
       const targetY = halfH - (this.plateH * 0.17) / 2 - halfH * 0.22;
       this.lockup.position.x = lerp(0, targetX, q);
       this.lockup.position.y = lerp(0, targetY, q);
-      const logoS = Math.max(0.09, Math.min(0.3, (visW * 0.17) / this.plateW));
       const s = lerp(1, logoS, q);
       this.lockup.scale.setScalar(s);
 
